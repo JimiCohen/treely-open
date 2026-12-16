@@ -1,0 +1,135 @@
+# Scheduling app. Deployed as its own Netlify site and proxied into
+# https://jimicohen.com/meeting by a rewrite rule on the jimicohen site.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# @netlify/blobs and @netlify/functions require Node 22.12 or newer (build and functions runtime).
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# treely.si is the platform: its own page at the root (src/platform), every account's pages below their name.
+[[redirects]]
+  from = "https://treely.si/"
+  to = "/meeting/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/"
+  to = "/meeting/"
+  status = 302
+
+# Short links: /meet/ and /pod/ are static pages written by the build (scripts/shortPages.ts, names in
+# shared/shortLinks.ts). Anything below them opens the same page. Not forced, so the page itself is served
+# as a file. jimicohen.com proxies /meet and /pod here (README, "Short links").
+[[redirects]]
+  from = "/meet/*"
+  to = "/meet/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/pod/*"
+  to = "/pod/index.html"
+  status = 200
+
+# The treely.si names (/jimi, /ecochampions) are in public/_redirects, which the build copies next to the pages.
+
+[[redirects]]
+  from = "/meeting/assets/*"
+  to = "/meeting/index.html"
+  status = 404
+
+# SPA fallback. Not forced, so real files (assets) and the API function win.
+[[redirects]]
+  from = "/meeting/*"
+  to = "/meeting/index.html"
+  status = 200
+
+# Every account's pages (treely.si/<name>, /<name>/<meeting>, /<name>/admin, ...) and the platform's own
+# (treely.si/signup): the app's page, which reads the name from the address. Last, and not forced, so the
+# rules above, every file and the API function win. The treely.si names of the short pages (/jimi,
+# /ecochampions) are forced rules in public/_redirects, which Netlify reads before this file.
+[[redirects]]
+  from = "/*"
+  to = "/meeting/index.html"
+  status = 200
+
+[[headers]]
+  for = "/meeting/assets/*"
+  [headers.values]
+  Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/meeting/*"
+  [headers.values]
+  Content-Security-Policy = "default-src 'none'; base-uri 'self'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; script-src 'self'; manifest-src 'self'; upgrade-insecure-requests"
+  Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+  X-Content-Type-Options = "nosniff"
+  Referrer-Policy = "strict-origin-when-cross-origin"
+  Permissions-Policy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+
+# The dashboard must never be framed. Public booking pages may be embedded.
+# Search engines stay away from the dashboard, the co-host pages and the manage links (which carry
+# their token in the address). These headers also reach visitors through the jimicohen.com proxy.
+# Never add noindex for all of /meeting/*: it would take the real booking pages out of search too.
+[[headers]]
+  for = "/meeting/admin/*"
+  [headers.values]
+  X-Frame-Options = "DENY"
+  Cache-Control = "no-store"
+  X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/meeting/host/*"
+  [headers.values]
+  X-Frame-Options = "DENY"
+  Cache-Control = "no-store"
+  X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/meeting/booking/*"
+  [headers.values]
+  X-Robots-Tag = "noindex, nofollow"
+
+# The short pages may never be framed (embeds use /meeting/<slug>?embed=1 on this address). Through
+# jimicohen.com that site's own headers replace these; both forbid framing. The CSP is the /meeting/* one
+# with frame-ancestors 'none' (tests/unit/shortlinks.test.ts checks that they stay so).
+[[headers]]
+  for = "/meet/*"
+  [headers.values]
+  Content-Security-Policy = "default-src 'none'; base-uri 'self'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; script-src 'self'; manifest-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  X-Frame-Options = "DENY"
+  Cross-Origin-Opener-Policy = "same-origin"
+  Cache-Control = "public, max-age=0, must-revalidate"
+  Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+  X-Content-Type-Options = "nosniff"
+  Referrer-Policy = "strict-origin-when-cross-origin"
+  Permissions-Policy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+
+[[headers]]
+  for = "/pod/*"
+  [headers.values]
+  Content-Security-Policy = "default-src 'none'; base-uri 'self'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; script-src 'self'; manifest-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  X-Frame-Options = "DENY"
+  Cross-Origin-Opener-Policy = "same-origin"
+  Cache-Control = "public, max-age=0, must-revalidate"
+  Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+  X-Content-Type-Options = "nosniff"
+  Referrer-Policy = "strict-origin-when-cross-origin"
+  Permissions-Policy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+
+# Brand art changes only with a deploy, under the same names.
+[[headers]]
+  for = "/meeting/brand/*"
+  [headers.values]
+  Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/meeting/og/*"
+  [headers.values]
+  Cache-Control = "public, max-age=86400"
